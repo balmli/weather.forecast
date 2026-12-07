@@ -24,7 +24,7 @@ Weather data is provided by MET Norway under CC BY 4.0. Preserve the attribution
 
 Homey runs apps on Node.js 24. Use the version pinned in [.nvmrc](.nvmrc). All dependencies, including `@balmli/*` packages, come from npmjs.org; do not add GitHub Packages registries or tokens to `.npmrc`.
 
-GitHub Actions (`.github/workflows/validate.yml`) builds, lints, runs the tests and runs Homey `publish`-level validation on pushes to `main` and on pull requests.
+GitHub Actions (`.github/workflows/validate.yml`) builds, lints, runs the tests and runs Homey `publish`-level validation on pushes to `main` and on pull requests. It calls the shared workflow `homey-app.yml` in https://github.com/balmli/.github, which also audits production dependencies (`npm audit --omit=dev --audit-level=high`). Change the shared checks there, not in this repository.
 
 ```bash
 # Compile TypeScript into .homeybuild/
