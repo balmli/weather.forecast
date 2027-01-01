@@ -1,7 +1,7 @@
 import {
-    capabilityEquals,
     capabilityIsBelow,
     requireConditionNumber,
+    requireConditionString,
     WeatherDataUnavailableError,
 } from '../lib/flow_condition';
 
@@ -10,7 +10,7 @@ describe('Flow condition data availability', () => {
         const device = {getCapabilityValue: () => null};
 
         expect(() => capabilityIsBelow(device, 'measure_temperature', 10)).to.throw(WeatherDataUnavailableError);
-        expect(() => capabilityEquals(device, 'weather_description', 'Sunny')).to.throw(WeatherDataUnavailableError);
+        expect(() => requireConditionString(null, 'weather_description')).to.throw(WeatherDataUnavailableError);
     });
 
     it('preserves valid zero measurements', () => {

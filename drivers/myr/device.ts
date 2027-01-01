@@ -3,7 +3,7 @@ import Homey from 'homey';
 import Logger from '@balmli/homey-logger';
 
 import {RadarCoverage, Textforecasts, YrComplete, YrTimeserie, YrTimeseries} from '../../lib/types';
-import {WeatherLegends} from '../../lib/legends';
+import {getWeatherChoices} from '../../lib/weather_groups';
 import * as yrlib from '../../lib/yr_lib';
 import {round2, truncate4} from '../../lib/math';
 import {clearLocationCapabilityValues, invalidateLocationCaches} from '../../lib/location_cache';
@@ -571,18 +571,7 @@ module.exports = class YrDevice extends Homey.Device {
     };
 
     async onWeatherAutocomplete(query: any, _args: any) {
-        const lang = this.homey.i18n.getLanguage();
-        return Object.entries(WeatherLegends)
-            .map((wl: any) => {
-                return {
-                    id: wl[0],
-                    name: lang === 'no' ? wl[1].desc_nb : wl[1].desc_en,
-                };
-            })
-            .sort((a, b) => a.name.localeCompare(b.name, lang))
-            .filter((result: any) => {
-                return result.name.toLowerCase().indexOf(query.toLowerCase()) > -1;
-            });
+        return getWeatherChoices(query, this.homey.i18n.getLanguage());
     }
 
     async onTimeStartAutocomplete(query: any, _args: any) {

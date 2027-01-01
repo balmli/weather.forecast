@@ -8,8 +8,8 @@
     "no": "Er været !{{|ikke}} [[code]] fra [[start]] til [[hours]] timer senere"
   },
   "hint": {
-    "en": "Condition to check if the weather situation is a spesifikk type for at least one of the hours in a period",
-    "no": "For å sjekke om været er en spesifikk type for minst en av timene i en periode"
+    "en": "Condition to check if the weather situation is a specific type for at least one of the hours in a period. Choose 'Any snow' for all types of snow, for example. Other choices match only that exact type.",
+    "no": "For å sjekke om været er en spesifikk type for minst en av timene i en periode. Velg for eksempel 'Snø (alle typer)' for alle typer snø. Andre valg gjelder bare akkurat den typen."
   },
   "args": [
     {

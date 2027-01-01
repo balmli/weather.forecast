@@ -9,8 +9,8 @@
     "no": "Været er !{{|ikke}} [[code]]"
   },
   "hint": {
-    "en": "Condition to check the weather situation",
-    "no": "For å sjekke værsituasjonen"
+    "en": "Condition to check the weather situation. Choose 'Any snow' for all types of snow, for example. Other choices match only that exact type.",
+    "no": "For å sjekke værsituasjonen. Velg for eksempel 'Snø (alle typer)' for alle typer snø. Andre valg gjelder bare akkurat den typen."
   },
   "args": [
     {

@@ -53,9 +53,9 @@ Prettier is the source of truth for formatting. ESLint owns code-quality rules. 
 For every release:
 
 1. Increment the semantic version in [.homeycompose/app.json](.homeycompose/app.json). This is the app release-version source; the `package.json` version is not the Homey App Store version.
-2. Add matching user-visible release notes to both [README.md](README.md) and [.homeychangelog.json](.homeychangelog.json). Keep the English and Norwegian changelog entries aligned.
+2. Add matching user-visible release notes to both [CHANGELOG.md](CHANGELOG.md) and [.homeychangelog.json](.homeychangelog.json). Keep the English and Norwegian changelog entries aligned.
 3. Run `npm test`. Its `posttest` hook runs `homey app validate`, which regenerates and validates the root [app.json](app.json).
-4. Confirm that `.homeycompose/app.json`, generated `app.json`, the latest `README.md` release heading, and the latest `.homeychangelog.json` key contain the same version.
+4. Confirm that `.homeycompose/app.json`, generated `app.json`, the latest `CHANGELOG.md` release heading, and the latest `.homeychangelog.json` key contain the same version.
 
 Never edit the generated root `app.json` as the source of a manifest change.
 
@@ -107,6 +107,7 @@ Important modules include:
 - [lib/location_cache.ts](lib/location_cache.ts): location-change invalidation and capability clearing
 - [lib/sunrise.ts](lib/sunrise.ts): sun-event formatting and refresh decisions
 - [lib/flow_condition.ts](lib/flow_condition.ts): safe Flow comparisons when capability data is unavailable
+- [lib/weather_groups.ts](lib/weather_groups.ts): weather choices for Flow conditions, including the "Any rain/snow/sleet/thunder" groups
 - [lib/api_forecast.ts](lib/api_forecast.ts), [lib/api_metadata.ts](lib/api_metadata.ts), and [lib/api_query.ts](lib/api_query.ts): public API mapping and validation
 - [lib/attribution.ts](lib/attribution.ts): attribution returned by the public API
 
@@ -276,7 +277,8 @@ Application translations are in [locales/en.json](locales/en.json) and [locales/
 
 Store descriptions are maintained separately in:
 
-- [README.md](README.md): repository documentation and release notes
+- [README.md](README.md): repository documentation
+- [CHANGELOG.md](CHANGELOG.md): release notes, newest first; collect changes under "Unreleased" until the next release
 - [README.txt](README.txt): English Homey App Store description
 - [README.no.txt](README.no.txt): Norwegian Homey App Store description
 
