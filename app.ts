@@ -1,12 +1,8 @@
 import Homey from 'homey';
 import {setDefaultTimeZone} from './lib/date_time';
 import {YrTimeserie} from './lib/types';
-import {
-    capabilityEquals,
-    capabilityIsBelow,
-    requireConditionNumber,
-    requireConditionString,
-} from './lib/flow_condition';
+import {capabilityIsBelow, requireConditionNumber, requireConditionString} from './lib/flow_condition';
+import {symbolCodeMatches, weatherDescriptionMatches} from './lib/weather_groups';
 
 class YrApp extends Homey.App {
     async onInit() {
@@ -18,7 +14,15 @@ class YrApp extends Homey.App {
     async _initFlows() {
         this.homey.flow
             .getConditionCard('01_is_weather')
-            .registerRunListener(args => capabilityEquals(args.device, 'weather_description', args.code.name))
+            .registerRunListener(args =>
+                weatherDescriptionMatches(
+                    requireConditionString(
+                        args.device.getCapabilityValue('weather_description'),
+                        'weather_description',
+                    ),
+                    args.code,
+                ),
+            )
             .getArgument('code')
             .registerAutocompleteListener((query, args) => args.device.onWeatherAutocomplete(query, args));
 
@@ -30,7 +34,7 @@ class YrApp extends Homey.App {
                         ts.data.next_1_hours?.summary.symbol_code,
                         'weather symbol',
                     );
-                    return symbolCode.split('_')[0] === args.code.id;
+                    return symbolCodeMatches(symbolCode, args.code.id);
                 }),
             )
             .registerArgumentAutocompleteListener('code', async (query: string, args: any) =>
@@ -48,7 +52,7 @@ class YrApp extends Homey.App {
                         ts.data.next_1_hours?.summary.symbol_code,
                         'weather symbol',
                     );
-                    return symbolCode.split('_')[0] === args.code.id;
+                    return symbolCodeMatches(symbolCode, args.code.id);
                 }),
             )
             .registerArgumentAutocompleteListener('code', async (query: string, args: any) =>
