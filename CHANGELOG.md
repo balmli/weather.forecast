@@ -2,9 +2,10 @@
 
 Release notes for the Weather Forecast app, newest first.
 
-#### Unreleased
+#### 1.6.0
 
 - New choices in the weather conditions: 'Any rain', 'Any snow', 'Any sleet' and 'Any thunder'. Each covers all types, such as light snow, heavy snow and snow showers
+- Improved stability
 
 #### 1.5.3
 
