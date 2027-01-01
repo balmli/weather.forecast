@@ -1,4 +1,8 @@
 {
+  "1.6.0": {
+    "en": "New choices in the weather conditions: 'Any rain', 'Any snow', 'Any sleet' and 'Any thunder'. Each covers all types, such as light snow, heavy snow and snow showers. Also includes improved stability.",
+    "no": "Nye valg i værforholdene: «Alle typer regn», «Alle typer snø», «Alle typer sludd» og «Alle typer torden». Hvert valg dekker alle varianter, som lett snø, kraftig snø og snøbyger. Inkluderer også forbedret stabilitet."
+  },
   "1.5.3": {
     "en": "Rebranded the app and weather device. Replaced Yr branding and logos with original weather artwork. Updated MET Norway attribution and API identification.",
     "no": "Endret profileringen av appen og værenheten. Erstattet Yr-profilering og logoer med original værgrafikk. Oppdaterte krediteringen av MET Norge og API-identifikasjonen."
