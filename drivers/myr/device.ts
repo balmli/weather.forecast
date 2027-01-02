@@ -42,7 +42,6 @@ module.exports = class YrDevice extends Homey.Device {
     _fetchNowcastSchedule!: ScheduledFetch;
     _updateNowcastDeviceSchedule!: ScheduledUpdate;
     _forceUpdateNowcastDevice?: boolean;
-    _textualForecast!: Textforecasts | null;
     _nowcastLocationKey?: string;
 
     async onInit(): Promise<void> {
@@ -54,7 +53,6 @@ module.exports = class YrDevice extends Homey.Device {
         });
         this._weatherData = null;
         this._nowcastData = null;
-        this._textualForecast = null;
         await this.migrate();
         await this.initialize();
         this.initializeSchedulers();
@@ -656,22 +654,22 @@ module.exports = class YrDevice extends Homey.Device {
     }
 
     async textforecastAction(args: any, _state: any): Promise<any> {
-        if (!this._textualForecast) {
-            try {
-                const settings = this.getSettings();
-                this._textualForecast = await yrlib.fetchTextforecast(
-                    truncate4(settings.lat),
-                    truncate4(settings.lon),
-                    this.homey.manifest.version,
-                    this.logger,
-                    this.homey,
-                );
-            } catch (err) {
-                this.logger.error('Unable to fetch text forecast data', err);
-                throw new Error(this.homey.__('errors.unable_to_send_forecast'));
-            }
+        let forecasts: Textforecasts;
+        try {
+            const settings = this.getSettings();
+            // The library caches the response until it expires, shared by all devices.
+            forecasts = await yrlib.fetchTextforecast(
+                truncate4(settings.lat),
+                truncate4(settings.lon),
+                this.homey.manifest.version,
+                this.logger,
+                this.homey,
+            );
+        } catch (err) {
+            this.logger.error('Unable to fetch text forecast data', err);
+            throw new Error(this.homey.__('errors.unable_to_send_forecast'));
         }
-        const forecast = this._textualForecast[Number(args.day)];
+        const forecast = forecasts[Number(args.day)];
         if (!forecast?.locations[0]) {
             throw new Error(this.homey.__('errors.forecast_day_unavailable'));
         }

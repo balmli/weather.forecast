@@ -6,7 +6,6 @@ export interface LocationBoundCache {
     _nowcastData: unknown | null;
     _nowcastLastModified?: string;
     _nowcastExpires?: string;
-    _textualForecast: unknown | null;
     _nowcastLocationKey?: string;
 }
 
@@ -23,7 +22,6 @@ export function invalidateLocationCaches(cache: LocationBoundCache): void {
     cache._nowcastData = null;
     cache._nowcastLastModified = undefined;
     cache._nowcastExpires = undefined;
-    cache._textualForecast = null;
     cache._nowcastLocationKey = undefined;
 }
 
