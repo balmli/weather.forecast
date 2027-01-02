@@ -520,6 +520,7 @@ module.exports = class YrDevice extends Homey.Device {
         }
     };
 
+    /** Returns whether the nowcast is valid, also when the selected period is beyond it. */
     updateDeviceNowcast = async (_wd: YrComplete | null, nowcast: YrComplete | null): Promise<boolean> => {
         const period = this.getSetting('period');
         const rainingThreshold = getRainingThreshold(this.getSetting('raining_threshold'));
@@ -531,9 +532,15 @@ module.exports = class YrDevice extends Homey.Device {
 
         const settings = this.getSettings();
         const expectedLocationKey = nowcastLocationKey(truncate4(settings.lat), truncate4(settings.lon));
-        if (!isNowcastValid(nowcast, this._nowcastLocationKey, expectedLocationKey) || firstFutureIndex < 0) {
+        if (!isNowcastValid(nowcast, this._nowcastLocationKey, expectedLocationKey)) {
             await this.removeNowcastCapabilities();
             return false;
+        }
+        if (firstFutureIndex < 0) {
+            // The selected period is beyond the nowcast. The data itself is still valid, so keep it for
+            // conditional requests and the public API.
+            await this.removeNowcastCapabilities();
+            return true;
         }
         if (!this.hasCapability('measure_minutes_raining')) {
             await this.addCapability('measure_minutes_raining');
