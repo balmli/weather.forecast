@@ -23,9 +23,16 @@ interface ScheduledUpdateOptions {
     now?: () => number;
 }
 
+/** A random second in the hour, which spreads the requests to MET from all devices. */
+export function createSyncTime(): number {
+    return Math.round(Math.random() * 3600);
+}
+
+/** Always returns a delay from 1 second to the whole period, as an invalid delay would make the timer fire at once. */
 export function secondsUntilPeriodicOffset(offsetSeconds: number, periodSeconds: number, now = new Date()): number {
     const elapsedSeconds = (now.getMinutes() * 60 + now.getSeconds()) % periodSeconds;
-    let seconds = offsetSeconds - elapsedSeconds;
+    const offset = Number.isFinite(offsetSeconds) ? offsetSeconds % periodSeconds : 0;
+    let seconds = Math.floor(offset < 0 ? offset + periodSeconds : offset) - elapsedSeconds;
     seconds = seconds <= 0 ? seconds + periodSeconds : seconds;
     return seconds;
 }

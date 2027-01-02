@@ -21,7 +21,7 @@ import {normalizeCapabilityValue} from '../../lib/capability_value';
 import {clearSunEventCapabilities, formatSunEvent, shouldRefreshSunEvents} from '../../lib/sunrise';
 import {applyFetchedDataIfDue} from '../../lib/update_schedule';
 import {applyFetchAvailability} from '../../lib/fetch_availability';
-import {ScheduledFetch, ScheduledUpdate, secondsUntilPeriodicOffset} from '../../lib/device_schedule';
+import {createSyncTime, ScheduledFetch, ScheduledUpdate, secondsUntilPeriodicOffset} from '../../lib/device_schedule';
 import {getCapabilityChanges, getWeatherCapabilityValues, selectSymbolCode} from '../../lib/weather_capabilities';
 import {formatDateTime} from '../../lib/date_time';
 
@@ -64,7 +64,16 @@ module.exports = class YrDevice extends Homey.Device {
         this.logger.verbose(this.getName() + ' -> device initialized');
     }
 
+    async ensureSyncTime(): Promise<void> {
+        if (!Number.isFinite(this.getStoreValue('syncTime'))) {
+            await this.setStoreValue('syncTime', createSyncTime()).catch(err =>
+                this.logger.error('unable to save the sync time', err),
+            );
+        }
+    }
+
     async migrate(): Promise<void> {
+        await this.ensureSyncTime();
         try {
             if (!this.hasCapability('sunrise_time')) {
                 await this.addCapability('sunrise_time');

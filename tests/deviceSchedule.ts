@@ -30,6 +30,18 @@ describe('device scheduling', () => {
         expect(secondsUntilPeriodicOffset(120, 300, new Date('2026-07-16T10:04:59Z'))).to.equal(121);
     });
 
+    it('returns a usable delay for any offset', () => {
+        const invalid: any[] = [undefined, null, NaN, Infinity, 'text', -100, -100000, 100000, 0.5];
+        for (const now of [new Date('2026-07-16T10:00:00Z'), new Date('2026-07-16T10:59:59Z')]) {
+            for (const period of [300, 3600]) {
+                for (const offset of invalid) {
+                    const seconds = secondsUntilPeriodicOffset(offset, period, now);
+                    expect(seconds, `offset ${offset}`).to.be.within(1, period);
+                }
+            }
+        }
+    });
+
     it('shares fetch clear, reschedule, and explicit-force behavior', () => {
         const timerApi = new FakeTimerApi();
         const delays: number[] = [];
