@@ -99,6 +99,7 @@ Important modules include:
 - [lib/device_schedule.ts](lib/device_schedule.ts): fetch/update timer abstractions
 - [lib/cache_schedule.ts](lib/cache_schedule.ts): scheduling that honors HTTP `Expires`
 - [lib/update_schedule.ts](lib/update_schedule.ts): fetch/update deadline coordination
+- [lib/forecast_store.ts](lib/forecast_store.ts): the latest forecast of each device, saved in `/userdata` for the next restart
 - [lib/http_cache.ts](lib/http_cache.ts): shared resource cache and in-flight request coalescing
 - [lib/rate_limit.ts](lib/rate_limit.ts): application-wide 429 backoff
 - [lib/nowcast.ts](lib/nowcast.ts): validity, location binding, rain calculations, and polling decisions
@@ -116,7 +117,7 @@ The app deliberately separates network fetches from capability updates.
 
 ### Locationforecast
 
-- Initial fetch: two seconds after device initialization
+- Initial fetch: two seconds after device initialization, or when the forecast saved before the restart expires
 - Nominal fetch cadence: hourly at the device's persistent `syncTime`
 - Cache behavior: a later valid `Expires` value delays the next request
 - Capability update: at second 3 of each hour
@@ -171,6 +172,8 @@ See https://docs.api.met.no/doc/TermsOfService.html for the current terms.
 - `422`: unsupported/unprocessable request; returns no data
 - `429`: registers application-wide backoff from `Retry-After`, or a 60-second fallback
 - Other non-success statuses and transport errors: logged as failures
+
+Each device saves its latest locationforecast response to `/userdata/forecast-{deviceId}.json`, with `Last-Modified`, `Expires` and the location it was requested for. After a restart the device uses that forecast at once and waits for `Expires` before it asks MET again. A saved forecast for another location, or one without hours to come, is ignored. Nowcast and the auxiliary resources are not saved, as they expire within minutes or are fetched rarely.
 
 The shared `HttpResourceCache` caches auxiliary resources by URL until expiry and coalesces simultaneous requests. Device-level weather and nowcast state retains `Last-Modified` and `Expires`; locationforecast also retains retrieval time for the public API.
 

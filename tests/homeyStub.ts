@@ -1,5 +1,14 @@
 /** Minimal stand-ins for the parts of the Homey SDK that the weather device uses. */
+import {mkdtempSync} from 'node:fs';
 import Module from 'node:module';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+
+import {forecastFileStore} from '../lib/forecast_store';
+
+// Saved forecasts go to a folder of this test run, as /userdata only exists on a Homey.
+forecastFileStore.directory = mkdtempSync(path.join(tmpdir(), 'weather-forecast-'));
+let deviceCount = 0;
 
 export const DEFAULT_CAPABILITIES = [
     'forecast_time',
@@ -46,6 +55,8 @@ class Device {
         clearTimeout: (timer: Timer) => this.timers.delete(timer),
     };
 
+    id = `device-${++deviceCount}`;
+    getData = () => ({id: this.id});
     getName = () => 'Weather';
     getSettings = () => ({...this.settings});
     getSetting = (key: string) => this.settings[key];
@@ -84,8 +95,11 @@ class Device {
     unsetWarning = async () => {};
 }
 
-/** Creates an initialized weather device. Its scheduled fetches only run when a test calls them. */
-export async function createDevice(settings: Record<string, any> = {}): Promise<any> {
+/**
+ * Creates an initialized weather device. Its scheduled fetches only run when a test calls them.
+ * With the id of an earlier device, it starts as that device does after a restart.
+ */
+export async function createDevice(settings: Record<string, any> = {}, id?: string): Promise<any> {
     const loader = Module as any;
     const originalLoad = loader._load;
     loader._load = (request: string, ...rest: any[]) =>
@@ -98,6 +112,7 @@ export async function createDevice(settings: Record<string, any> = {}): Promise<
     }
     const device = new YrDevice();
     Object.assign(device.settings, settings);
+    device.id = id ?? device.id;
     await device.onInit();
     device.changes.length = 0;
     return device;

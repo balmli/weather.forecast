@@ -24,6 +24,7 @@ import {applyFetchAvailability} from '../../lib/fetch_availability';
 import {createSyncTime, ScheduledFetch, ScheduledUpdate, secondsUntilPeriodicOffset} from '../../lib/device_schedule';
 import {getCapabilityChanges, getWeatherCapabilityValues, selectSymbolCode} from '../../lib/weather_capabilities';
 import {formatDateTime} from '../../lib/date_time';
+import {forecastFileStore, forecastKey} from '../../lib/forecast_store';
 
 module.exports = class YrDevice extends Homey.Device {
     logger!: Logger;
@@ -58,8 +59,13 @@ module.exports = class YrDevice extends Homey.Device {
         this._nowcastData = null;
         await this.migrate();
         await this.initialize();
+        const restoredForecast = await this.restoreForecast();
         this.initializeSchedulers();
-        this._fetchDataSchedule.schedule(2);
+        // A forecast from before the restart is not asked for again until it has expired.
+        this._fetchDataSchedule.schedule(restoredForecast ? honorCacheExpiry(2, this._weatherExpires) : 2);
+        if (restoredForecast) {
+            this._updateDeviceSchedule.schedule(2);
+        }
         this._fetchNowcastSchedule.schedule(5);
         this.logger.verbose(this.getName() + ' -> device initialized');
     }
@@ -99,6 +105,41 @@ module.exports = class YrDevice extends Homey.Device {
     }
 
     async initialize(): Promise<void> {}
+
+    storedForecastKey(): string {
+        const settings = this.getSettings();
+        return forecastKey(truncate4(settings.lat), truncate4(settings.lon), settings.altitude);
+    }
+
+    /** Takes the forecast that was saved before the restart into use. Returns whether there was one. */
+    async restoreForecast(): Promise<boolean> {
+        const stored = await forecastFileStore.load(this.getData().id, this.storedForecastKey());
+        if (!stored) {
+            return false;
+        }
+        this._weatherData = stored.data;
+        this._weatherLastModified = stored.lastModified;
+        this._weatherExpires = stored.expires;
+        this._weatherRetrievedAt = stored.retrievedAt;
+        this.logger.info('Using the forecast from before the restart', {expires: stored.expires});
+        return true;
+    }
+
+    /** Saves the forecast for the next restart. Without it the forecast is fetched at startup, as before. */
+    async saveForecast(): Promise<void> {
+        if (!this._weatherData) {
+            return;
+        }
+        await forecastFileStore
+            .save(this.getData().id, {
+                key: this.storedForecastKey(),
+                data: this._weatherData,
+                lastModified: this._weatherLastModified,
+                expires: this._weatherExpires,
+                retrievedAt: this._weatherRetrievedAt,
+            })
+            .catch(err => this.logger.warn('Unable to save the forecast', err));
+    }
 
     initializeSchedulers(): void {
         const isDeleted = () => this._deleted === true;
@@ -156,6 +197,7 @@ module.exports = class YrDevice extends Homey.Device {
 
     onDeleted() {
         this._deleted = true;
+        forecastFileStore.remove(this.getData().id).catch(err => this.logger.error(err));
         this.discardRunningFetches();
         this._fetchDataSchedule.clear();
         this._updateDeviceSchedule.clear();
@@ -294,12 +336,21 @@ module.exports = class YrDevice extends Homey.Device {
                 if (isOutdated()) {
                     return;
                 }
+                await this.saveForecast();
+                if (isOutdated()) {
+                    return;
+                }
             } else if (weatherResult.notModified) {
                 // HTTP 304 - data not modified, use existing cache
                 this._weatherLastModified = weatherResult.lastModified ?? this._weatherLastModified;
                 this._weatherExpires = weatherResult.expires ?? this._weatherExpires;
                 this._weatherRetrievedAt = weatherResult.retrievedAt ?? this._weatherRetrievedAt;
                 this.logger.info('Using cached weather data (HTTP 304)');
+                // The forecast is the same, but it has a new expiry time.
+                await this.saveForecast();
+                if (isOutdated()) {
+                    return;
+                }
             } else if (weatherResult.throttled) {
                 this.logger.info('Weather fetch skipped due to application-wide rate-limit backoff');
             }
