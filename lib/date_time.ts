@@ -104,8 +104,10 @@ export function addHours(input: DateInput, hours: number): Date {
 }
 
 export function startOfHour(input: DateInput, timeZone = defaultTimeZone): Date {
-    const parts = dateTimeParts(input, timeZone);
-    return zonedDate({...parts, minute: 0, second: 0}, timeZone);
+    // Subtract from the instant: rebuilding it from local time is ambiguous when clocks go back.
+    const date = toDate(input);
+    const {minute, second} = dateTimeParts(date, timeZone);
+    return new Date(date.getTime() - (minute * 60 + second) * 1000 - date.getUTCMilliseconds());
 }
 
 export function startOfDayAt(

@@ -38,14 +38,17 @@ const metRateLimitBackoff = new RateLimitBackoff();
 const sunriseCache = new ParsedResourceCache<Sunrise>();
 const textforecastCache = new ParsedSingleResourceCache<TextforecastGeoJson>();
 
+// MET forecast entries are on whole UTC hours, also where the local UTC offset is not a whole hour.
+const startOfForecastHour = (input: DateInput): Date => startOfHour(input, 'UTC');
+
 const getStartTimeNextHours = (forDate: DateInput | undefined, args: any): Date => {
     const {start} = args;
-    return addHours(startOfHour(forDate ?? new Date()), Number(start.id));
+    return addHours(startOfForecastHour(forDate ?? new Date()), Number(start.id));
 };
 
 const getEndTimeNextHours = (forDate: DateInput | undefined, args: any): Date => {
     const {start, hours} = args;
-    return addHours(startOfHour(forDate ?? new Date()), Number(start.id) + hours);
+    return addHours(startOfForecastHour(forDate ?? new Date()), Number(start.id) + hours);
 };
 
 const getStartTimePeriod = (forDate: DateInput | undefined, args: any): Date => {
@@ -377,7 +380,7 @@ export const getDateFromPeriod = (period: string, now: DateInput = new Date()): 
     const splitted = period.split(':');
     return period.includes(':')
         ? startOfDayAt(now, Number(splitted[0]), Number(splitted[1]), 0, 'UTC')
-        : addHours(startOfHour(now), Number(period));
+        : addHours(startOfForecastHour(now), Number(period));
 };
 
 export const getDateAddPeriod = (period: string, now: DateInput = new Date()): Date => {
@@ -387,8 +390,13 @@ export const getDateAddPeriod = (period: string, now: DateInput = new Date()): D
         : addHours(now, Number(period));
 };
 
-export const getTimeSeries = (wd: YrComplete, period: string, logger: Logger): YrTimeserie | null => {
-    const forDate = getDateFromPeriod(period);
+export const getTimeSeries = (
+    wd: YrComplete,
+    period: string,
+    logger: Logger,
+    now: DateInput = new Date(),
+): YrTimeserie | null => {
+    const forDate = getDateFromPeriod(period, now);
     logger.debug('Get time series. Search for: ', forDate);
     for (const ts of wd.properties.timeseries) {
         const time = Date.parse(ts.time);
