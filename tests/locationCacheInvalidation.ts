@@ -9,7 +9,6 @@ describe('location cache invalidation', () => {
             _nowcastData: {properties: {timeseries: []}},
             _nowcastLastModified: 'nowcast-validator',
             _nowcastExpires: 'nowcast-expiry',
-            _textualForecast: [{forecast: 'old location'}],
         };
 
         invalidateLocationCaches(device);
@@ -20,7 +19,6 @@ describe('location cache invalidation', () => {
         expect(device._nowcastData).to.equal(null);
         expect(device._nowcastLastModified).to.equal(undefined);
         expect(device._nowcastExpires).to.equal(undefined);
-        expect(device._textualForecast).to.equal(null);
     });
 
     it('clears every remaining location-derived capability value', async () => {

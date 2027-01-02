@@ -86,7 +86,6 @@ Some capability-change triggers are declarative and do not require a listener in
 - Fetch and capability-update schedules
 - Capability migrations and dynamic capability management
 - Availability tracking
-- Textual forecast state
 - Flow helper methods that need device data
 
 The device delegates focused behavior to modules under `lib/` instead of keeping all scheduling, validation, and transformation logic in the Homey class.
