@@ -185,23 +185,34 @@ export const degreesToText = (num: number): string => {
     return degs[val];
 };
 
+// `feels` only accepts humidity in (0, 100]. Weather models can report 0 or slightly
+// supersaturated values, so these are moved to the nearest value it can handle.
+const MIN_HUMIDITY = 0.1;
+const MAX_HUMIDITY = 100;
+
+const isFiniteNumber = (value: unknown): value is number => Number.isFinite(value);
+
 export const calculateFeelsLike = (instant: InstantDetails): number | undefined => {
-    const canCalculate = [instant.air_temperature, instant.relative_humidity, instant.wind_speed].every(
-        value => typeof value === 'number',
-    );
-    if (!canCalculate) {
+    const {air_temperature: temp, relative_humidity: humidity, wind_speed: speed} = instant;
+    if (!isFiniteNumber(temp) || !isFiniteNumber(humidity) || !isFiniteNumber(speed) || humidity < 0 || speed < 0) {
         return undefined;
     }
     const config = {
-        temp: instant.air_temperature,
-        humidity: instant.relative_humidity,
-        speed: instant.wind_speed,
+        temp,
+        humidity: Math.min(Math.max(humidity, MIN_HUMIDITY), MAX_HUMIDITY),
+        speed,
         units: {
             temp: 'c',
             speed: 'mps',
         },
     };
-    return math.round1(new Feels(config).like());
+    try {
+        const feelsLike = math.round1(new Feels(config).like());
+        return Number.isFinite(feelsLike) ? feelsLike : undefined;
+    } catch {
+        // `feels` throws when none of its methods can handle the input.
+        return undefined;
+    }
 };
 
 export type FetchResult = CacheableFetchResult;

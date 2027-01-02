@@ -51,5 +51,26 @@ describe('calculateFeelsLike', function () {
             expect(calculateFeelsLike({air_temperature: 0, wind_speed: 3} as InstantDetails)).eq(undefined);
             expect(calculateFeelsLike({relative_humidity: 50, wind_speed: 3} as InstantDetails)).eq(undefined);
         });
+        it('treats humidity just outside the supported range as the nearest supported value', function () {
+            for (const air_temperature of [-10, 0, 10, 20, 30]) {
+                const feelsLike = (relative_humidity: number) =>
+                    calculateFeelsLike({air_temperature, relative_humidity, wind_speed: 3} as InstantDetails);
+
+                expect(feelsLike(0)).to.be.a('number').and.equal(feelsLike(0.1));
+                expect(feelsLike(100.1)).to.be.a('number').and.equal(feelsLike(100));
+            }
+        });
+        it('omits feels-like for impossible or non-finite input', function () {
+            const valid = {air_temperature: 20, relative_humidity: 50, wind_speed: 3};
+            for (const invalid of [
+                {wind_speed: -1},
+                {relative_humidity: -1},
+                ...Object.keys(valid).flatMap(key => [NaN, Infinity, -Infinity].map(value => ({[key]: value}))),
+            ]) {
+                expect(calculateFeelsLike({...valid, ...invalid} as InstantDetails), JSON.stringify(invalid)).eq(
+                    undefined,
+                );
+            }
+        });
     });
 });
