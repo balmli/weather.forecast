@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "no.yr",
-  "version": "1.5.3",
+  "version": "1.6.0",
   "compatibility": ">=12.9.0",
   "sdk": 3,
   "brandColor": "#53b7ee",
@@ -477,8 +477,8 @@
           "no": "Været er !{{|ikke}} [[code]]"
         },
         "hint": {
-          "en": "Condition to check the weather situation",
-          "no": "For å sjekke værsituasjonen"
+          "en": "Condition to check the weather situation. Choose 'Any snow' for all types of snow, for example. Other choices match only that exact type.",
+          "no": "For å sjekke værsituasjonen. Velg for eksempel 'Snø (alle typer)' for alle typer snø. Andre valg gjelder bare akkurat den typen."
         },
         "args": [
           {
@@ -511,8 +511,8 @@
           "no": "Er været !{{|ikke}} [[code]] fra [[start]] til [[hours]] timer senere"
         },
         "hint": {
-          "en": "Condition to check if the weather situation is a spesifikk type for at least one of the hours in a period",
-          "no": "For å sjekke om været er en spesifikk type for minst en av timene i en periode"
+          "en": "Condition to check if the weather situation is a specific type for at least one of the hours in a period. Choose 'Any snow' for all types of snow, for example. Other choices match only that exact type.",
+          "no": "For å sjekke om været er en spesifikk type for minst en av timene i en periode. Velg for eksempel 'Snø (alle typer)' for alle typer snø. Andre valg gjelder bare akkurat den typen."
         },
         "args": [
           {
@@ -572,8 +572,8 @@
           "no": "Er været !{{|ikke}} [[code]] fra [[start]] til [[end]] [[day]]"
         },
         "hint": {
-          "en": "Condition to check if the weather situation is a specific type for at least one of the hours in a period today or tomorrow",
-          "no": "For å sjekke om været er en spesifikk type for minst en av timene i en periode i dag eller i morgen"
+          "en": "Condition to check if the weather situation is a specific type for at least one of the hours in a period today or tomorrow. Choose 'Any snow' for all types of snow, for example. Other choices match only that exact type.",
+          "no": "For å sjekke om været er en spesifikk type for minst en av timene i en periode i dag eller i morgen. Velg for eksempel 'Snø (alle typer)' for alle typer snø. Andre valg gjelder bare akkurat den typen."
         },
         "args": [
           {

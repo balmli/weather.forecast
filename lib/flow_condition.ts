@@ -44,7 +44,3 @@ export function requireForecastTimeseries(timeseries: YrTimeseries | undefined):
 export function capabilityIsBelow(device: CapabilityReader, capabilityId: string, threshold: number): boolean {
     return requireConditionNumber(device.getCapabilityValue(capabilityId), capabilityId) < threshold;
 }
-
-export function capabilityEquals(device: CapabilityReader, capabilityId: string, expected: string): boolean {
-    return requireConditionString(device.getCapabilityValue(capabilityId), capabilityId) === expected;
-}

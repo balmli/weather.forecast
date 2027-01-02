@@ -3,7 +3,7 @@ import Homey from 'homey';
 import Logger from '@balmli/homey-logger';
 
 import {RadarCoverage, Textforecasts, YrComplete, YrTimeserie, YrTimeseries} from '../../lib/types';
-import {WeatherLegends} from '../../lib/legends';
+import {getWeatherChoices} from '../../lib/weather_groups';
 import * as yrlib from '../../lib/yr_lib';
 import {round2, truncate4} from '../../lib/math';
 import {clearLocationCapabilityValues, invalidateLocationCaches} from '../../lib/location_cache';
@@ -45,7 +45,6 @@ module.exports = class YrDevice extends Homey.Device {
     _fetchNowcastSchedule!: ScheduledFetch;
     _updateNowcastDeviceSchedule!: ScheduledUpdate;
     _forceUpdateNowcastDevice?: boolean;
-    _textualForecast!: Textforecasts | null;
     _nowcastLocationKey?: string;
 
     async onInit(): Promise<void> {
@@ -57,7 +56,6 @@ module.exports = class YrDevice extends Homey.Device {
         });
         this._weatherData = null;
         this._nowcastData = null;
-        this._textualForecast = null;
         await this.migrate();
         await this.initialize();
         this.initializeSchedulers();
@@ -646,18 +644,7 @@ module.exports = class YrDevice extends Homey.Device {
     };
 
     async onWeatherAutocomplete(query: any, _args: any) {
-        const lang = this.homey.i18n.getLanguage();
-        return Object.entries(WeatherLegends)
-            .map((wl: any) => {
-                return {
-                    id: wl[0],
-                    name: lang === 'no' ? wl[1].desc_nb : wl[1].desc_en,
-                };
-            })
-            .sort((a, b) => a.name.localeCompare(b.name, lang))
-            .filter((result: any) => {
-                return result.name.toLowerCase().indexOf(query.toLowerCase()) > -1;
-            });
+        return getWeatherChoices(query, this.homey.i18n.getLanguage());
     }
 
     async onTimeStartAutocomplete(query: any, _args: any) {
@@ -731,22 +718,22 @@ module.exports = class YrDevice extends Homey.Device {
     }
 
     async textforecastAction(args: any, _state: any): Promise<any> {
-        if (!this._textualForecast) {
-            try {
-                const settings = this.getSettings();
-                this._textualForecast = await yrlib.fetchTextforecast(
-                    truncate4(settings.lat),
-                    truncate4(settings.lon),
-                    this.homey.manifest.version,
-                    this.logger,
-                    this.homey,
-                );
-            } catch (err) {
-                this.logger.error('Unable to fetch text forecast data', err);
-                throw new Error(this.homey.__('errors.unable_to_send_forecast'));
-            }
+        let forecasts: Textforecasts;
+        try {
+            const settings = this.getSettings();
+            // The library caches the response until it expires, shared by all devices.
+            forecasts = await yrlib.fetchTextforecast(
+                truncate4(settings.lat),
+                truncate4(settings.lon),
+                this.homey.manifest.version,
+                this.logger,
+                this.homey,
+            );
+        } catch (err) {
+            this.logger.error('Unable to fetch text forecast data', err);
+            throw new Error(this.homey.__('errors.unable_to_send_forecast'));
         }
-        const forecast = this._textualForecast[Number(args.day)];
+        const forecast = forecasts[Number(args.day)];
         if (!forecast?.locations[0]) {
             throw new Error(this.homey.__('errors.forecast_day_unavailable'));
         }
