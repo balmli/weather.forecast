@@ -144,9 +144,10 @@ The app currently uses:
 GET https://api.met.no/weatherapi/locationforecast/2.0/complete
 GET https://api.met.no/weatherapi/nowcast/2.0/complete
 GET https://api.met.no/weatherapi/sunrise/3.0/sun
-GET https://api.met.no/weatherapi/textforecast/2.0/areas
-GET https://api.met.no/weatherapi/textforecast/2.0/landoverview
+GET https://api.met.no/weatherapi/textforecast/3.0/landoverview
 ```
+
+Textforecast 3.0 returns the texts and their areas together as GeoJSON, so there is no separate areas request. Version 2.0 was shut down in March 2026.
 
 All requests go through the centralized native-`fetch` implementation in `lib/yr_lib.ts`. The app does not use `http.min`.
 
