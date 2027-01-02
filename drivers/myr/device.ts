@@ -46,6 +46,7 @@ module.exports = class YrDevice extends Homey.Device {
     _updateNowcastDeviceSchedule!: ScheduledUpdate;
     _forceUpdateNowcastDevice?: boolean;
     _nowcastLocationKey?: string;
+    _sunEventsTimeout?: NodeJS.Timeout;
 
     async onInit(): Promise<void> {
         this.logger = new Logger({
@@ -161,6 +162,7 @@ module.exports = class YrDevice extends Homey.Device {
         this._updateDeviceSchedule.clear();
         this._fetchNowcastSchedule.clear();
         this._updateNowcastDeviceSchedule.clear();
+        this.clearSunEventsRefresh();
         this.logger.verbose(this.getName() + ' -> device deleted');
     }
 
@@ -193,12 +195,11 @@ module.exports = class YrDevice extends Homey.Device {
             }
         } else if (changedKeys.includes('period')) {
             if (shouldRefreshSunEvents(oldSettings.period, newSettings.period)) {
+                // The forecast already has the new period. Only the sun times are for another day.
                 await clearSunEventCapabilities(this);
-                this._weatherGeneration++;
-                this._fetchDataSchedule.schedule(1);
-            } else {
-                this._updateDeviceSchedule.schedule(1);
+                this.scheduleSunEventsRefresh(1);
             }
+            this._updateDeviceSchedule.schedule(1);
             this._updateNowcastDeviceSchedule.schedule(2);
         }
     }
@@ -304,37 +305,9 @@ module.exports = class YrDevice extends Homey.Device {
                 this.logger.info('Weather fetch skipped due to application-wide rate-limit backoff');
             }
 
-            // Only fetch sunrise/sunset and textual forecast if we have valid weather data
+            // Only fetch sunrise/sunset if we have valid weather data
             if (this._weatherData && weatherFetchSucceeded) {
-                try {
-                    const sunrise = await yrlib.fetchSunrise(
-                        lat,
-                        lon,
-                        settings.period,
-                        undefined,
-                        this.homey.manifest.version,
-                        this.logger,
-                        this.homey,
-                    );
-                    if (isOutdated()) {
-                        return;
-                    }
-                    if (sunrise) {
-                        await this.setCapabilityValue('sunrise_time', formatSunEvent(sunrise.sunrise)).catch(err =>
-                            this.logger.error(err),
-                        );
-                        await this.setCapabilityValue('sunset_time', formatSunEvent(sunrise.sunset)).catch(err =>
-                            this.logger.error(err),
-                        );
-                    }
-                } catch (err1) {
-                    if (isOutdated()) {
-                        return;
-                    }
-                    await this.setCapabilityValue('sunrise_time', '-').catch(err => this.logger.error(err));
-                    await this.setCapabilityValue('sunset_time', '-').catch(err => this.logger.error(err));
-                    this.logger.error(err1);
-                }
+                await this.updateSunEvents(lat, lon, isOutdated);
             }
         } catch (err) {
             this.logger.error(err);
@@ -343,6 +316,70 @@ module.exports = class YrDevice extends Homey.Device {
                 await this.finishFetchWeather(weatherFetchSucceeded, updateDeadline, isOutdated);
             }
         }
+    }
+
+    /** Fetches sunrise and sunset for the selected period. The response is cached for the day. */
+    async updateSunEvents(lat: number, lon: number, isOutdated: () => boolean): Promise<void> {
+        const period = this.getSetting('period');
+        // Also stop when the period was changed meanwhile, as the times would be for the wrong day.
+        const isStale = () => isOutdated() || this.getSetting('period') !== period;
+        try {
+            const sunrise = await yrlib.fetchSunrise(
+                lat,
+                lon,
+                period,
+                undefined,
+                this.homey.manifest.version,
+                this.logger,
+                this.homey,
+            );
+            if (isStale()) {
+                return;
+            }
+            await this.setCapabilityValue('sunrise_time', formatSunEvent(sunrise.sunrise)).catch(err =>
+                this.logger.error(err),
+            );
+            await this.setCapabilityValue('sunset_time', formatSunEvent(sunrise.sunset)).catch(err =>
+                this.logger.error(err),
+            );
+        } catch (err1) {
+            if (isStale()) {
+                return;
+            }
+            await this.setCapabilityValue('sunrise_time', '-').catch(err => this.logger.error(err));
+            await this.setCapabilityValue('sunset_time', '-').catch(err => this.logger.error(err));
+            this.logger.error(err1);
+        }
+    }
+
+    clearSunEventsRefresh(): void {
+        if (this._sunEventsTimeout) {
+            this.homey.clearTimeout(this._sunEventsTimeout);
+            this._sunEventsTimeout = undefined;
+        }
+    }
+
+    /** Refreshes the sun times without asking for the forecast again. */
+    scheduleSunEventsRefresh(seconds: number): void {
+        this.clearSunEventsRefresh();
+        this._sunEventsTimeout = this.homey.setTimeout(() => {
+            this._sunEventsTimeout = undefined;
+            this.doRefreshSunEvents().catch(err => this.logger.error(err));
+        }, seconds * 1000);
+    }
+
+    async doRefreshSunEvents(): Promise<void> {
+        // Without a forecast, the next forecast fetch also fetches the sun times.
+        if (this._deleted || !this._weatherData) {
+            return;
+        }
+        const generation = this._weatherGeneration;
+        const settings = this.getSettings();
+        await this.updateSunEvents(
+            truncate4(settings.lat),
+            truncate4(settings.lon),
+            () => generation !== this._weatherGeneration,
+        );
     }
 
     /** Updates the device if it is due, and schedules the next fetch and update. */

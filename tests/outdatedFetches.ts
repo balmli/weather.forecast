@@ -126,7 +126,35 @@ describe('fetches that are outdated when they complete', () => {
         expect(delays(device)).to.include(1000);
     });
 
-    it('keeps the new fetch when the forecast day changes during a fetch', async () => {
+    it('asks only for the sun times when the forecast day changes', async () => {
+        const device = await createDevice(OSLO);
+        const fetching = device.doFetchWeather();
+        await met.requested('locationforecast');
+        met.respond('locationforecast', responses['a forecast']());
+        await fetching;
+        device.timers.clear();
+        const requested: string[] = [];
+        globalThis.fetch = ((uri: string) => {
+            requested.push(new URL(uri).pathname.split('/')[2]);
+            return met.fetch(uri);
+        }) as any;
+
+        const oldSettings = device.getSettings();
+        const newSettings = {...oldSettings, period: '2:12'};
+        await device.onSettings({oldSettings, newSettings, changedKeys: ['period']});
+        Object.assign(device.settings, newSettings);
+        expect(device.getCapabilityValue('sunrise_time')).to.equal(null);
+        for (const timer of [...device.timers]) {
+            timer.callback();
+        }
+        await new Promise(resolve => setImmediate(resolve));
+        await new Promise(resolve => setImmediate(resolve));
+
+        expect(requested).to.deep.equal(['sunrise']);
+        expect(device.getCapabilityValue('sunrise_time')).to.be.a('string').and.not.equal('-');
+    });
+
+    it('keeps the sun time refresh when the forecast day changes during a fetch', async () => {
         const device = await createDevice(OSLO);
         const fetching = device.doFetchWeather();
         await met.requested('locationforecast');
