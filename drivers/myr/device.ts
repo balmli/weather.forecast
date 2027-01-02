@@ -28,6 +28,9 @@ import {formatDateTime} from '../../lib/date_time';
 module.exports = class YrDevice extends Homey.Device {
     logger!: Logger;
     _deleted?: boolean;
+    /** Increased when running fetches become outdated, so that they stop without changing the device. */
+    _weatherGeneration = 0;
+    _nowcastGeneration = 0;
     _weatherData!: YrComplete | null;
     _weatherLastModified?: string;
     _weatherExpires?: string;
@@ -144,11 +147,17 @@ module.exports = class YrDevice extends Homey.Device {
 
     onDeleted() {
         this._deleted = true;
+        this.discardRunningFetches();
         this._fetchDataSchedule.clear();
         this._updateDeviceSchedule.clear();
         this._fetchNowcastSchedule.clear();
         this._updateNowcastDeviceSchedule.clear();
         this.logger.verbose(this.getName() + ' -> device deleted');
+    }
+
+    discardRunningFetches(): void {
+        this._weatherGeneration++;
+        this._nowcastGeneration++;
     }
 
     async onSettings({
@@ -161,15 +170,22 @@ module.exports = class YrDevice extends Homey.Device {
         changedKeys: string[];
     }): Promise<string | void> {
         if (changedKeys.includes('lat') || changedKeys.includes('lon') || changedKeys.includes('altitude')) {
+            this.discardRunningFetches();
             invalidateLocationCaches(this);
-            await clearLocationCapabilityValues(this);
-            await this.removeNowcastCapabilities();
-            this._clearAltitude = !changedKeys.includes('altitude');
-            this._fetchDataSchedule.schedule(1);
-            this._fetchNowcastSchedule.schedule(2);
+            try {
+                await clearLocationCapabilityValues(this);
+                await this.removeNowcastCapabilities();
+                this._clearAltitude = !changedKeys.includes('altitude');
+            } finally {
+                // Fetches that started while waiting above still used the old settings.
+                this.discardRunningFetches();
+                this._fetchDataSchedule.schedule(1);
+                this._fetchNowcastSchedule.schedule(2);
+            }
         } else if (changedKeys.includes('period')) {
             if (shouldRefreshSunEvents(oldSettings.period, newSettings.period)) {
                 await clearSunEventCapabilities(this);
+                this._weatherGeneration++;
                 this._fetchDataSchedule.schedule(1);
             } else {
                 this._updateDeviceSchedule.schedule(1);
@@ -204,6 +220,8 @@ module.exports = class YrDevice extends Homey.Device {
         if (this._deleted) {
             return;
         }
+        const generation = this._weatherGeneration;
+        const isOutdated = () => generation !== this._weatherGeneration;
         const updateDeadline = this._updateDeviceSchedule.deadline;
         let weatherFetchSucceeded = false;
         try {
@@ -226,8 +244,15 @@ module.exports = class YrDevice extends Homey.Device {
                         this.logger,
                         this._weatherLastModified,
                     ),
-                this.setDeviceUnavailable.bind(this),
+                async () => {
+                    if (!isOutdated()) {
+                        await this.setDeviceUnavailable();
+                    }
+                },
             );
+            if (isOutdated()) {
+                return;
+            }
             if (!fetchAttempt.ok) {
                 this.logger.error(fetchAttempt.error);
                 return;
@@ -239,6 +264,9 @@ module.exports = class YrDevice extends Homey.Device {
                 this.setDeviceAvailable.bind(this),
                 this.setDeviceUnavailable.bind(this),
             );
+            if (isOutdated()) {
+                return;
+            }
 
             // If data was fetched (not 304 response)
             if (weatherResult.data) {
@@ -247,8 +275,14 @@ module.exports = class YrDevice extends Homey.Device {
                 this._weatherExpires = weatherResult.expires;
                 this._weatherRetrievedAt = weatherResult.retrievedAt;
 
-                await this.updateLocation(this._weatherData);
-                await this.updateCapabilities(this._weatherData);
+                await this.updateLocation(weatherResult.data);
+                if (isOutdated()) {
+                    return;
+                }
+                await this.updateCapabilities(weatherResult.data);
+                if (isOutdated()) {
+                    return;
+                }
             } else if (weatherResult.notModified) {
                 // HTTP 304 - data not modified, use existing cache
                 this._weatherLastModified = weatherResult.lastModified ?? this._weatherLastModified;
@@ -271,6 +305,9 @@ module.exports = class YrDevice extends Homey.Device {
                         this.logger,
                         this.homey,
                     );
+                    if (isOutdated()) {
+                        return;
+                    }
                     if (sunrise) {
                         await this.setCapabilityValue('sunrise_time', formatSunEvent(sunrise.sunrise)).catch(err =>
                             this.logger.error(err),
@@ -280,6 +317,9 @@ module.exports = class YrDevice extends Homey.Device {
                         );
                     }
                 } catch (err1) {
+                    if (isOutdated()) {
+                        return;
+                    }
                     await this.setCapabilityValue('sunrise_time', '-').catch(err => this.logger.error(err));
                     await this.setCapabilityValue('sunset_time', '-').catch(err => this.logger.error(err));
                     this.logger.error(err1);
@@ -288,27 +328,39 @@ module.exports = class YrDevice extends Homey.Device {
         } catch (err) {
             this.logger.error(err);
         } finally {
-            this._clearAltitude = false;
-            let appliedFetchedData = false;
-            try {
-                if (weatherFetchSucceeded && this._weatherData) {
-                    const weatherData = this._weatherData;
-                    appliedFetchedData = await applyFetchedDataIfDue(
-                        this._forceUpdateDevice === true,
-                        updateDeadline,
-                        () => this.updateDevice(weatherData),
-                    );
-                }
-            } catch (err) {
-                this.logger.error(err);
+            if (!isOutdated()) {
+                await this.finishFetchWeather(weatherFetchSucceeded, updateDeadline, isOutdated);
             }
-            this._forceUpdateDevice = false;
-            this._fetchDataSchedule.schedule();
-            if (!appliedFetchedData && weatherFetchSucceeded && this._weatherData && updateDeadline !== undefined) {
-                this._updateDeviceSchedule.scheduleAt(updateDeadline);
-            } else {
-                this._updateDeviceSchedule.schedule();
+        }
+    }
+
+    /** Updates the device if it is due, and schedules the next fetch and update. */
+    async finishFetchWeather(
+        weatherFetchSucceeded: boolean,
+        updateDeadline: number | undefined,
+        isOutdated: () => boolean,
+    ): Promise<void> {
+        this._clearAltitude = false;
+        let appliedFetchedData = false;
+        try {
+            if (weatherFetchSucceeded && this._weatherData) {
+                const weatherData = this._weatherData;
+                appliedFetchedData = await applyFetchedDataIfDue(this._forceUpdateDevice === true, updateDeadline, () =>
+                    this.updateDevice(weatherData),
+                );
             }
+        } catch (err) {
+            this.logger.error(err);
+        }
+        if (isOutdated()) {
+            return;
+        }
+        this._forceUpdateDevice = false;
+        this._fetchDataSchedule.schedule();
+        if (!appliedFetchedData && weatherFetchSucceeded && this._weatherData && updateDeadline !== undefined) {
+            this._updateDeviceSchedule.scheduleAt(updateDeadline);
+        } else {
+            this._updateDeviceSchedule.schedule();
         }
     }
 
@@ -316,6 +368,8 @@ module.exports = class YrDevice extends Homey.Device {
         if (this._deleted) {
             return;
         }
+        const generation = this._nowcastGeneration;
+        const isOutdated = () => generation !== this._nowcastGeneration;
         const updateDeadline = this._updateNowcastDeviceSchedule.deadline;
         let newSchedule = true;
         let nowcastFetchSucceeded = false;
@@ -338,6 +392,9 @@ module.exports = class YrDevice extends Homey.Device {
                 this.logger,
                 this._nowcastLastModified,
             );
+            if (isOutdated()) {
+                return;
+            }
 
             // If data was fetched (not 304 response)
             if (nowcastResult.data) {
@@ -377,17 +434,24 @@ module.exports = class YrDevice extends Homey.Device {
                         updateSucceeded = await this.updateDeviceNowcast(this._weatherData, nowcast);
                     },
                 );
+                if (isOutdated()) {
+                    return;
+                }
                 if (appliedFetchedData && !updateSucceeded) {
                     newSchedule = shouldContinueNowcastPolling(nowcast);
                     await this.clearNowcastState();
                 }
             }
         } catch (err) {
-            await this.clearNowcastState();
+            if (!isOutdated()) {
+                await this.clearNowcastState();
+            }
             this.logger.error(err);
         } finally {
-            this._forceUpdateNowcastDevice = false;
-            if (newSchedule) {
+            if (!isOutdated()) {
+                this._forceUpdateNowcastDevice = false;
+            }
+            if (newSchedule && !isOutdated()) {
                 this._fetchNowcastSchedule.schedule();
                 if (!appliedFetchedData && nowcastFetchSucceeded && this._nowcastData && updateDeadline !== undefined) {
                     this._updateNowcastDeviceSchedule.scheduleAt(updateDeadline);
@@ -479,6 +543,7 @@ module.exports = class YrDevice extends Homey.Device {
     };
 
     updateDevice = async (wd: YrComplete): Promise<void> => {
+        const generation = this._weatherGeneration;
         const ts = yrlib.getTimeSeries(wd, this.getSetting('period'), this.logger);
         if (ts) {
             const localTime = formatDateTime(ts.time);
@@ -494,9 +559,15 @@ module.exports = class YrDevice extends Homey.Device {
             }
 
             for (const {capabilityId, value} of getWeatherCapabilityValues(ts)) {
+                if (generation !== this._weatherGeneration) {
+                    return;
+                }
                 await this.updateCapability(capabilityId, value);
             }
 
+            if (generation !== this._weatherGeneration) {
+                return;
+            }
             if (symbolCode) {
                 const tokens = {
                     code: symbolCode,
