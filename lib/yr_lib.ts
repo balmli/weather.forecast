@@ -600,6 +600,10 @@ export const parseTextforecastGeoJsonFile = (jsonFile: string, logger?: Logger):
     }
 };
 
+/** The first ring of a GeoJSON polygon is its outline, and any other rings are holes in it. */
+const isPointInArea = (x: number, y: number, [outline, ...holes]: Points[]): boolean =>
+    isPointInPolygon(x, y, outline) && !holes.some(hole => isPointInPolygon(x, y, hole));
+
 /**
  * Find and group Textforecast 3.0 features for a location.
  */
@@ -612,7 +616,7 @@ export const findTextforecastForLocation = (
 
     for (const feature of forecast.features) {
         // GeoJSON coordinates use longitude, latitude order.
-        if (!isPointInPolygon(longitude, latitude, feature.geometry.coordinates[0])) {
+        if (!isPointInArea(longitude, latitude, feature.geometry.coordinates)) {
             continue;
         }
         const [from, to] = feature.when.interval;
