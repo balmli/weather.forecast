@@ -130,6 +130,8 @@ The app deliberately separates network fetches from capability updates.
 
 The schedulers preserve pending update deadlines while fetches are running. `applyFetchedDataIfDue()` prevents a slow fetch from missing or duplicating the scheduled update.
 
+Fetches compare `_weatherGeneration`/`_nowcastGeneration` after every `await` and stop without changing the device when a settings change or deletion has made them outdated. Keep that check when adding an `await`.
+
 Location or altitude changes invalidate location-bound caches, clear stale capability values, and trigger fresh fetches. Period changes refresh sun events when the selected date changes.
 
 Do not add synchronized fixed-time requests or bypass the scheduler abstractions without considering request distribution, cache expiry, and fetch/update races.
