@@ -533,15 +533,16 @@ module.exports = class YrDevice extends Homey.Device {
     }
 
     updateLocation = async (wd: YrComplete): Promise<void> => {
-        const coords = wd.geometry.coordinates;
-        if (this._clearAltitude === true || (this.getSetting('altitude') === -1 && coords && coords.length > 2)) {
-            const lon = coords[0];
-            const lat = coords[1];
-            const altitude = Math.round(coords[2]);
+        const [lon, lat, height] = wd.geometry.coordinates;
+        const hasAltitude = Number.isFinite(height);
+        if (this._clearAltitude === true && !hasAltitude) {
+            // The setting still has the previous location's altitude. With -1 it is looked up again.
+            await this.setSettings({altitude: -1});
+        } else if (hasAltitude && (this._clearAltitude === true || this.getSetting('altitude') === -1)) {
             await this.setSettings({
                 lon,
                 lat,
-                altitude,
+                altitude: Math.round(height),
             });
         }
     };
