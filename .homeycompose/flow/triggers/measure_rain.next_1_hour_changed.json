@@ -1,5 +1,5 @@
 {
-  "id": "measure_rain.next_1_hour",
+  "id": "measure_rain.next_1_hour_changed",
   "title": {
     "en": "Rain next hour (mm) changed",
     "no": "Regn neste time (mm) ble endret"

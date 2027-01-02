@@ -67,7 +67,7 @@ Never edit the generated root `app.json` as the source of a manifest change.
 
 The current Homey Compose definitions contain:
 
-- 13 triggers
+- 16 triggers, of which 3 are deprecated: `measure_rain.next_*` without `_changed` never fire and are kept only so that existing Flows do not break
 - 42 conditions
 - 2 actions
 
