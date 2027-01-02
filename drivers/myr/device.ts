@@ -281,6 +281,8 @@ module.exports = class YrDevice extends Homey.Device {
                 if (isOutdated()) {
                     return;
                 }
+                // Kept until now, so that a failed fetch does not bring back the previous location's altitude.
+                this._clearAltitude = false;
                 await this.updateCapabilities(weatherResult.data);
                 if (isOutdated()) {
                     return;
@@ -342,7 +344,6 @@ module.exports = class YrDevice extends Homey.Device {
         updateDeadline: number | undefined,
         isOutdated: () => boolean,
     ): Promise<void> {
-        this._clearAltitude = false;
         let appliedFetchedData = false;
         try {
             if (weatherFetchSucceeded && this._weatherData) {
@@ -357,9 +358,12 @@ module.exports = class YrDevice extends Homey.Device {
         if (isOutdated()) {
             return;
         }
-        this._forceUpdateDevice = false;
+        if (appliedFetchedData) {
+            this._forceUpdateDevice = false;
+        }
         this._fetchDataSchedule.schedule();
-        if (!appliedFetchedData && weatherFetchSucceeded && this._weatherData && updateDeadline !== undefined) {
+        // Also after a failed fetch: the cached forecast still has data for the coming hours.
+        if (!appliedFetchedData && this._weatherData && updateDeadline !== undefined) {
             this._updateDeviceSchedule.scheduleAt(updateDeadline);
         } else {
             this._updateDeviceSchedule.schedule();
@@ -450,12 +454,12 @@ module.exports = class YrDevice extends Homey.Device {
             }
             this.logger.error(err);
         } finally {
-            if (!isOutdated()) {
+            if (appliedFetchedData && !isOutdated()) {
                 this._forceUpdateNowcastDevice = false;
             }
             if (newSchedule && !isOutdated()) {
                 this._fetchNowcastSchedule.schedule();
-                if (!appliedFetchedData && nowcastFetchSucceeded && this._nowcastData && updateDeadline !== undefined) {
+                if (!appliedFetchedData && this._nowcastData && updateDeadline !== undefined) {
                     this._updateNowcastDeviceSchedule.scheduleAt(updateDeadline);
                 } else {
                     this._updateNowcastDeviceSchedule.schedule();
