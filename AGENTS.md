@@ -132,7 +132,7 @@ The schedulers preserve pending update deadlines while fetches are running. `app
 
 Fetches compare `_weatherGeneration`/`_nowcastGeneration` after every `await` and stop without changing the device when a settings change or deletion has made them outdated. Keep that check when adding an `await`.
 
-Location or altitude changes invalidate location-bound caches, clear stale capability values, and trigger fresh fetches. Period changes refresh sun events when the selected date changes.
+Location or altitude changes invalidate location-bound caches, clear stale capability values, and trigger fresh fetches. Period changes refresh sun events when the selected date changes. That fetches only the sun times, as the cached forecast already covers the new period.
 
 Do not add synchronized fixed-time requests or bypass the scheduler abstractions without considering request distribution, cache expiry, and fetch/update races.
 
