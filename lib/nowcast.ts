@@ -7,6 +7,9 @@ export function getRainingThreshold(value: number | null | undefined): number {
     return value ?? 0.1;
 }
 
+/** MET answers HTTP 422 outside the Nowcast area. The area rarely changes, so one request a day is enough. */
+export const NOWCAST_OUTSIDE_AREA_RETRY_SECONDS = 24 * 60 * 60;
+
 export function shouldContinueNowcastPolling(nowcast: YrComplete | null): boolean {
     return nowcast?.properties.meta.radar_coverage !== RadarCoverage.no_coverage;
 }

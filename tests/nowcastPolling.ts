@@ -1,4 +1,4 @@
-import {NOWCAST_CAPABILITIES, shouldContinueNowcastPolling} from '../lib/nowcast';
+import {NOWCAST_CAPABILITIES, NOWCAST_OUTSIDE_AREA_RETRY_SECONDS, shouldContinueNowcastPolling} from '../lib/nowcast';
 import {RadarCoverage} from '../lib/types';
 
 const nowcastWithCoverage = (radarCoverage: RadarCoverage): any => ({
@@ -17,6 +17,10 @@ describe('nowcast polling', () => {
     it('stops only for confirmed permanent lack of radar coverage', () => {
         expect(shouldContinueNowcastPolling(nowcastWithCoverage(RadarCoverage.no_coverage))).to.equal(false);
         expect(shouldContinueNowcastPolling(nowcastWithCoverage(RadarCoverage.ok))).to.equal(true);
+    });
+
+    it('asks once a day outside the nowcast area', () => {
+        expect(NOWCAST_OUTSIDE_AREA_RETRY_SECONDS).to.equal(86400);
     });
 
     it('manages both nowcast capabilities together', () => {

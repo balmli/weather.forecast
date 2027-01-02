@@ -260,12 +260,12 @@ export const doFetch = async (
         logger.info(`Data not modified for "${uri}", using cached version`);
         return {data: null, lastModified, expires, notModified: true};
     } else if (statusCode === 422) {
-        // 422 Unprocessable Entity
+        // 422 Unprocessable Entity - no data for these parameters, such as a location outside the product's area
         logger.info(`Fetching "${uri}" failed:`, {
             statusCode,
             statusMessage,
         });
-        return null;
+        return {data: null, notModified: false, unprocessable: true};
     } else if (statusCode === 429) {
         // 429 Too Many Requests - Rate limiting
         rateLimitBackoff.register429(response.headers.get('retry-after') ?? undefined);
@@ -316,6 +316,8 @@ export interface WeatherResult {
     retrievedAt?: string;
     notModified: boolean;
     throttled: boolean;
+    /** HTTP 422: MET has no data for this location, so asking again soon gives the same answer. */
+    unprocessable?: boolean;
 }
 
 export const fetchWeather = async (
@@ -366,6 +368,9 @@ export const toWeatherResult = (
             notModified: false,
             throttled: true,
         };
+    }
+    if (result.unprocessable) {
+        return {data: null, notModified: false, throttled: false, unprocessable: true};
     }
     if (result.notModified) {
         return {

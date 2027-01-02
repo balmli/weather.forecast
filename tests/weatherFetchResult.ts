@@ -88,6 +88,19 @@ describe('weather fetch result', () => {
         });
     });
 
+    it('reports HTTP 422 as no data for the location', async () => {
+        globalThis.fetch = (async () =>
+            ({
+                status: 422,
+                statusText: 'Unprocessable Entity',
+                headers: {get: () => null},
+            }) as unknown as Response) as typeof fetch;
+
+        const result = await fetchNowcast(52.37, 4.89, -1, undefined, '1.0.0', logger);
+
+        expect(result).to.deep.equal({data: null, notModified: false, throttled: false, unprocessable: true});
+    });
+
     for (const [name, fetchForecast] of [
         ['locationforecast', fetchWeather],
         ['nowcast', fetchNowcast],

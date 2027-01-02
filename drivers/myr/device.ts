@@ -12,6 +12,7 @@ import {
     getRainingThreshold,
     minutesUntilRain,
     NOWCAST_CAPABILITIES,
+    NOWCAST_OUTSIDE_AREA_RETRY_SECONDS,
     nowcastLocationKey,
     shouldContinueNowcastPolling,
 } from '../../lib/nowcast';
@@ -385,6 +386,7 @@ module.exports = class YrDevice extends Homey.Device {
         const isOutdated = () => generation !== this._nowcastGeneration;
         const updateDeadline = this._updateNowcastDeviceSchedule.deadline;
         let newSchedule = true;
+        let outsideNowcastArea = false;
         let nowcastFetchSucceeded = false;
         let appliedFetchedData = false;
         try {
@@ -430,6 +432,11 @@ module.exports = class YrDevice extends Homey.Device {
                 nowcastFetchSucceeded = this._nowcastData !== null;
             } else if (nowcastResult.throttled) {
                 this.logger.info('Nowcast fetch skipped due to application-wide rate-limit backoff');
+            } else if (nowcastResult.unprocessable) {
+                // HTTP 422: the location is outside the Nowcast area, and stays there until it is changed.
+                outsideNowcastArea = true;
+                await this.clearNowcastState();
+                this.logger.info(`Nowcast is not available for location ${lat}, ${lon}; asking again in a day`);
             } else {
                 // A null result can be a transient HTTP or parsing failure. Clear stale
                 // values and keep polling until the API confirms permanent no-coverage.
@@ -464,7 +471,9 @@ module.exports = class YrDevice extends Homey.Device {
             if (appliedFetchedData && !isOutdated()) {
                 this._forceUpdateNowcastDevice = false;
             }
-            if (newSchedule && !isOutdated()) {
+            if (outsideNowcastArea && !isOutdated()) {
+                this._fetchNowcastSchedule.schedule(NOWCAST_OUTSIDE_AREA_RETRY_SECONDS);
+            } else if (newSchedule && !isOutdated()) {
                 this._fetchNowcastSchedule.schedule();
                 if (!appliedFetchedData && this._nowcastData && updateDeadline !== undefined) {
                     this._updateNowcastDeviceSchedule.scheduleAt(updateDeadline);
