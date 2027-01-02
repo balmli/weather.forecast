@@ -5,6 +5,8 @@ export interface CacheableFetchResult {
     retrievedAt?: string;
     notModified: boolean;
     throttled?: boolean;
+    /** HTTP 422: MET has no data for the requested parameters, such as a location outside the product's area. */
+    unprocessable?: boolean;
 }
 
 type Fetcher = (ifModifiedSince?: string) => Promise<CacheableFetchResult | null>;

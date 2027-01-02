@@ -76,7 +76,11 @@ describe('native MET fetch transport', () => {
         expect(warnings[0][0]).to.include('deprecated');
         expect(warnings[0][1]).to.deep.include({statusCode: 203, endpoint: '/203'});
         expect(await doFetch(`${origin}/304`, '1', logger, undefined, 500)).to.deep.include({notModified: true});
-        expect(await doFetch(`${origin}/422`, '1', logger, undefined, 500)).to.equal(null);
+        expect(await doFetch(`${origin}/422`, '1', logger, undefined, 500)).to.deep.equal({
+            data: null,
+            notModified: false,
+            unprocessable: true,
+        });
         expect(await doFetch(`${origin}/429`, '1', logger, undefined, 500, new RateLimitBackoff())).to.deep.equal({
             data: null,
             notModified: false,

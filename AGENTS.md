@@ -168,7 +168,7 @@ See https://docs.api.met.no/doc/TermsOfService.html for the current terms.
 - `200`: normal success
 - `203`: accepted for compatibility, with a deprecation warning
 - `304`: cached data remains valid
-- `422`: unsupported/unprocessable request; returns no data
+- `422`: no data for the request, such as a location outside the product's area; reported as `unprocessable`
 - `429`: registers application-wide backoff from `Retry-After`, or a 60-second fallback
 - Other non-success statuses and transport errors: logged as failures
 
@@ -176,7 +176,7 @@ The shared `HttpResourceCache` caches auxiliary resources by URL until expiry an
 
 Standard forecast failures count toward device unavailability. After five consecutive counted failures, the device becomes unavailable. Successful data or a valid 304 resets the count. Rate-limited/throttled requests do not count as availability failures.
 
-Transient nowcast failures clear stale nowcast state and continue polling. Polling stops only when the API response confirms a permanent no-coverage state. Nowcast data is bound to the coordinates from which it was fetched and is rejected when stale or location-mismatched.
+Transient nowcast failures clear stale nowcast state and continue polling. Polling stops when the API response confirms a permanent no-coverage state. After an HTTP 422, which MET returns for a location outside the Nowcast area, the next request waits a day instead of five minutes. Nowcast data is bound to the coordinates from which it was fetched and is rejected when stale or location-mismatched.
 
 ## Capabilities
 
