@@ -2571,7 +2571,7 @@
           {
             "name": "device",
             "type": "device",
-            "filter": "driver_id=myr&capabilities=measure_thunder_next_1_hour"
+            "filter": "driver_id=myr&capabilities=measure_ultraviolet"
           },
           {
             "type": "number",
@@ -2635,7 +2635,7 @@
           {
             "name": "device",
             "type": "device",
-            "filter": "driver_id=myr&capabilities=measure_thunder_next_1_hour"
+            "filter": "driver_id=myr&capabilities=measure_ultraviolet"
           },
           {
             "type": "number",
