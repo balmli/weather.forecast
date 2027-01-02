@@ -132,6 +132,38 @@ describe('Textforecast 3.0 GeoJSON', function () {
         expect(forecasts[0].locations.map(location => location.name)).deep.eq(['Regionalt', 'Fjellområde']);
     });
 
+    it('leaves out locations in a hole in the area', function () {
+        const square = (from: number, to: number) => [
+            [from, from],
+            [to, from],
+            [to, to],
+            [from, to],
+            [from, from],
+        ];
+        const parsed = parseTextforecastGeoJsonFile(
+            JSON.stringify({
+                type: 'FeatureCollection',
+                lang: 'no',
+                lastChange: '2026-07-18T22:08:12Z',
+                features: [
+                    {
+                        type: 'Feature',
+                        geometry: {type: 'Polygon', coordinates: [square(50, 60), square(52, 54), square(56, 58)]},
+                        when: {interval: ['2026-07-19T00:00:00Z', '2026-07-20T00:00:00Z']},
+                        properties: {area: 'Area', text: 'Sol.', title: 'Area'},
+                    },
+                ],
+            }),
+        );
+
+        for (const inHole of [53, 57]) {
+            expect(findTextforecastForLocation(parsed!, inHole, inHole)).deep.eq([]);
+        }
+        for (const inArea of [51, 55, 59]) {
+            expect(findTextforecastForLocation(parsed!, inArea, inArea)).to.have.length(1);
+        }
+    });
+
     it('rejects malformed features', function () {
         const malformed = JSON.stringify({
             type: 'FeatureCollection',
